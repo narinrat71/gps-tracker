@@ -154,7 +154,7 @@
     document.getElementById('btnStopMon').classList.remove('hidden');
     fetchRoute(phone);
     clearInterval(monitorTimer);
-    monitorTimer = setInterval(() => fetchRoute(phone), 10000);
+    monitorTimer = setInterval(() => fetchRoute(phone), 20000);
   }
 
   function stopMonitoring() {
