@@ -20,7 +20,7 @@
   .btn-green { background: #16a34a; }
   .btn-red { background: #dc2626; }
   .btn-blue { background: #2563eb; }
-  #map { height: 60vh; width: 100%; border-radius: 10px; border: 1px solid #cbd5e1; }
+  #map { height: 55vh; width: 100%; border-radius: 10px; border: 1px solid #cbd5e1; background: #e2e8f0; }
   .status-box { padding: 10px; background: #f8fafc; border-left: 4px solid #2563eb; font-size: 14px; margin-top: 8px; word-break: break-word; }
   .hidden { display: none; }
 </style>
@@ -61,24 +61,30 @@
 
 <script>
   // ⚠️ วาง URL ของ Google Apps Script Web App ตรงนี้
-  const SCRIPT_URL = "https://script.google.com/macros/library/d/1Pckii6j3uMHssMFyA1a5TuDL8Y7IVNQbQAiwp8VrPvk0kwRidaneZLyM/2";
+  const SCRIPT_URL = "วาง_URL_ของ_APPS_SCRIPT_ที่นี่";
 
-  const map = L.map('map').setView([13.8037, 100.5385], 13);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '© OpenStreetMap'
-  }).addTo(map);
+  let map = null, marker = null, startMarker = null, polyline = null;
+  let sendTimer = null, monitorTimer = null;
 
-  let sendTimer = null;
-  let monitorTimer = null;
-  let marker = null;
-  let startMarker = null;
-  let polyline = L.polyline([], { color: '#2563eb', weight: 5 }).addTo(map);
+  // โหลดแผนที่เมื่อหน้าเว็บพร้อม
+  window.onload = function() {
+    if (typeof L !== 'undefined') {
+      map = L.map('map').setView([13.8037, 100.5385], 13);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap'
+      }).addTo(map);
+      polyline = L.polyline([], { color: '#2563eb', weight: 5 }).addTo(map);
+    } else {
+      document.getElementById('map').innerHTML = '<p style="padding:20px;text-align:center;">ไม่สามารถโหลดแผนที่ได้ (ตรวจสอบอินเทอร์เน็ต)</p>';
+    }
+  };
 
   function switchMode(mode) {
     document.getElementById('tabSender').classList.toggle('active', mode === 'sender');
     document.getElementById('tabMonitor').classList.toggle('active', mode === 'monitor');
     document.getElementById('panelSender').classList.toggle('hidden', mode !== 'sender');
     document.getElementById('panelMonitor').classList.toggle('hidden', mode !== 'monitor');
+    if (map) setTimeout(() => map.invalidateSize(), 200);
   }
 
   function startSending() {
@@ -99,9 +105,9 @@
           const lng = pos.coords.longitude;
           const speed = pos.coords.speed ? (pos.coords.speed * 3.6).toFixed(1) : 0;
 
-          updateMapSingle(lat, lng, `ตำแหน่งของคุณ (${phone})`);
-          document.getElementById('senderStatus').innerText = `กำลังส่งพิกัด (${lat.toFixed(5)}, ${lng.toFixed(5)}) ไปยัง Google Sheets...`;
+          document.getElementById('senderStatus').innerText = `ได้พิกัดแล้ว (${lat.toFixed(5)}, ${lng.toFixed(5)}) กำลังส่งเข้า Google Sheets...`;
 
+          // ส่งข้อมูลขึ้น Google Sheets ทันที
           const queryUrl = `${SCRIPT_URL}?action=save&phone=${encodeURIComponent(phone)}&name=${encodeURIComponent(name)}&lat=${lat}&lng=${lng}&speed=${speed}`;
 
           fetch(queryUrl)
@@ -109,17 +115,22 @@
             .then(data => {
               if (data.status === 'success') {
                 const now = new Date().toLocaleTimeString('th-TH');
-                document.getElementById('senderStatus').innerHTML = `✅ บันทึกลง Google Sheets สำเร็จเมื่อ <b>${now}</b>`;
+                document.getElementById('senderStatus').innerHTML = `✅ บันทึกลง Google Sheets สำเร็จเมื่อ <b>${now}</b><br>พิกัด: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
               } else {
                 document.getElementById('senderStatus').innerText = `⚠️ Google Sheets แจ้งเตือน: ${data.message}`;
               }
             })
             .catch(err => {
-              document.getElementById('senderStatus').innerText = `❌ เชื่อมต่อ Apps Script ไม่ได้: ${err.message}`;
+              document.getElementById('senderStatus').innerText = `❌ ส่งข้อมูลไม่สำเร็จ: ${err.message}`;
             });
+
+          // อัปเดตหมุดบนแผนที่
+          try {
+            updateMapSingle(lat, lng, `ตำแหน่งของคุณ (${phone})`);
+          } catch (e) {}
         },
         (err) => {
-          document.getElementById('senderStatus').innerText = `❌ ดึง GPS ไม่ได้ (รหัส ${err.code}): ${err.message} - กรุณาเปิด Location/GPS บนเครื่อง`;
+          document.getElementById('senderStatus').innerText = `❌ ดึง GPS ไม่ได้ (รหัส ${err.code}): ${err.message}`;
         },
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
       );
@@ -160,19 +171,21 @@
       .then(result => {
         const points = result.data;
         if (!points || points.length === 0) {
-          document.getElementById('monitorStatus').innerText = `⚠️ ยังไม่พบข้อมูลการเดินทางของเบอร์ ${phone} ในชีต Tracking`;
+          document.getElementById('monitorStatus').innerText = `⚠️ ยังไม่พบข้อมูลของเบอร์ ${phone} ในชีต Tracking`;
           return;
         }
 
         const latLngs = points.map(p => [p.lat, p.lng]);
-        polyline.setLatLngs(latLngs);
+        if (polyline) polyline.setLatLngs(latLngs);
 
         const first = points[0];
         const latest = points[points.length - 1];
 
-        if (startMarker) map.removeLayer(startMarker);
-        startMarker = L.circleMarker([first.lat, first.lng], { color: '#16a34a', radius: 7 }).addTo(map)
-          .bindPopup(`จุดเริ่มต้น: ${first.time}`);
+        if (map) {
+          if (startMarker) map.removeLayer(startMarker);
+          startMarker = L.circleMarker([first.lat, first.lng], { color: '#16a34a', radius: 7 }).addTo(map)
+            .bindPopup(`จุดเริ่มต้น: ${first.time}`);
+        }
 
         updateMapSingle(latest.lat, latest.lng, 
           `<b>เบอร์: ${latest.phone}</b> (${latest.name})<br>อัปเดตล่าสุด: ${latest.time}<br>ความเร็ว: ${latest.speed} กม./ชม.`
@@ -187,6 +200,7 @@
   }
 
   function updateMapSingle(lat, lng, popupText) {
+    if (!map) return;
     if (!marker) {
       marker = L.marker([lat, lng]).addTo(map);
     } else {
