@@ -21,14 +21,13 @@
   .btn-red { background: #dc2626; }
   .btn-blue { background: #2563eb; }
   #map { height: 60vh; width: 100%; border-radius: 10px; border: 1px solid #cbd5e1; }
-  .status-box { padding: 10px; background: #f8fafc; border-left: 4px solid #2563eb; font-size: 14px; margin-top: 8px; }
+  .status-box { padding: 10px; background: #f8fafc; border-left: 4px solid #2563eb; font-size: 14px; margin-top: 8px; word-break: break-word; }
   .hidden { display: none; }
 </style>
 </head>
 <body>
 
 <div class="container">
-  <!-- ปุ่มสลับโหมด -->
   <div class="tabs">
     <button class="tab-btn active" id="tabSender" onclick="switchMode('sender')">📱 1. โหมดผู้เดินทาง (ส่งพิกัด)</button>
     <button class="tab-btn" id="tabMonitor" onclick="switchMode('monitor')">🖥️ 2. โหมดผู้ดูแล (ติดตามเส้นทาง)</button>
@@ -39,7 +38,7 @@
     <h3 style="margin-top:0;">ส่งพิกัดการเดินทางขึ้น Google Sheets</h3>
     <div class="form-group">
       <input type="tel" id="sendPhone" placeholder="เบอร์โทรศัพท์อ้างอิง (เช่น 0812345678)" maxlength="10">
-      <input type="text" id="sendName" placeholder="ชื่อผู้เดินทาง / ทะเบียนรถ (ไม่บังคับ)">
+      <input type="text" id="sendName" placeholder="ชื่อผู้เดินทาง / ทะเบียนรถ">
     </div>
     <button class="action btn-green" id="btnStartSend" onclick="startSending()">▶ เริ่มส่งพิกัด (ทุก 15 วินาที)</button>
     <button class="action btn-red hidden" id="btnStopSend" onclick="stopSending()">⏹ หยุดส่งพิกัด</button>
@@ -57,15 +56,13 @@
     <div class="status-box" id="monitorStatus">สถานะ: กรอกเบอร์โทรศัพท์เพื่อดูตำแหน่งล่าสุดและเส้นทาง</div>
   </div>
 
-  <!-- แผนที่ -->
   <div id="map"></div>
 </div>
 
 <script>
-  // ⚠️ นำ URL ของ Google Apps Script Web App มาวางตรงนี้
-  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxhu9DHnLwNbWN_hyRaPWV1MXNfKMrUNub4BvSgv8ZaDEC1ucMuxh0ohigoIyLtIml9Qg/exec";
+  // ⚠️ วาง URL ของ Google Apps Script Web App ตรงนี้
+  const SCRIPT_URL = "https://script.google.com/macros/library/d/1Pckii6j3uMHssMFyA1a5TuDL8Y7IVNQbQAiwp8VrPvk0kwRidaneZLyM/2";
 
-  // ตั้งค่าแผนที่เริ่มต้น (กรุงเทพฯ)
   const map = L.map('map').setView([13.8037, 100.5385], 13);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '© OpenStreetMap'
@@ -84,7 +81,6 @@
     document.getElementById('panelMonitor').classList.toggle('hidden', mode !== 'monitor');
   }
 
-  // --- ฟังก์ชันฝั่งผู้เดินทาง ---
   function startSending() {
     const phone = document.getElementById('sendPhone').value.trim();
     const name = document.getElementById('sendName').value.trim();
@@ -96,41 +92,41 @@
     document.getElementById('sendPhone').disabled = true;
 
     const sendLocation = () => {
+      document.getElementById('senderStatus').innerText = 'กำลังค้นหาสัญญาณ GPS จากอุปกรณ์...';
       navigator.geolocation.getCurrentPosition(
         (pos) => {
-          const payload = {
-            phone: phone,
-            name: name,
-            lat: pos.coords.latitude,
-            lng: pos.coords.longitude,
-            speed: pos.coords.speed ? (pos.coords.speed * 3.6).toFixed(1) : 0
-          };
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          const speed = pos.coords.speed ? (pos.coords.speed * 3.6).toFixed(1) : 0;
 
-          updateMapSingle(payload.lat, payload.lng, `ตำแหน่งของคุณ (${phone})`);
-          document.getElementById('senderStatus').innerText = `กำลังส่งพิกัด... (${payload.lat.toFixed(5)}, ${payload.lng.toFixed(5)})`;
+          updateMapSingle(lat, lng, `ตำแหน่งของคุณ (${phone})`);
+          document.getElementById('senderStatus').innerText = `กำลังส่งพิกัด (${lat.toFixed(5)}, ${lng.toFixed(5)}) ไปยัง Google Sheets...`;
 
-          fetch(SCRIPT_URL, {
-            method: 'POST',
-            body: JSON.stringify(payload)
-          })
-          .then(res => res.json())
-          .then(() => {
-            const now = new Date().toLocaleTimeString('th-TH');
-            document.getElementById('senderStatus').innerHTML = `✅ บันทึกลง Google Sheets สำเร็จเมื่อ <b>${now}</b>`;
-          })
-          .catch(err => {
-            document.getElementById('senderStatus').innerText = `❌ ส่งข้อมูลไม่สำเร็จ: ${err}`;
-          });
+          const queryUrl = `${SCRIPT_URL}?action=save&phone=${encodeURIComponent(phone)}&name=${encodeURIComponent(name)}&lat=${lat}&lng=${lng}&speed=${speed}`;
+
+          fetch(queryUrl)
+            .then(res => res.json())
+            .then(data => {
+              if (data.status === 'success') {
+                const now = new Date().toLocaleTimeString('th-TH');
+                document.getElementById('senderStatus').innerHTML = `✅ บันทึกลง Google Sheets สำเร็จเมื่อ <b>${now}</b>`;
+              } else {
+                document.getElementById('senderStatus').innerText = `⚠️ Google Sheets แจ้งเตือน: ${data.message}`;
+              }
+            })
+            .catch(err => {
+              document.getElementById('senderStatus').innerText = `❌ เชื่อมต่อ Apps Script ไม่ได้: ${err.message}`;
+            });
         },
         (err) => {
-          document.getElementById('senderStatus').innerText = `❌ ดึง GPS ไม่ได้: ${err.message}`;
+          document.getElementById('senderStatus').innerText = `❌ ดึง GPS ไม่ได้ (รหัส ${err.code}): ${err.message} - กรุณาเปิด Location/GPS บนเครื่อง`;
         },
-        { enableHighAccuracy: true }
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
       );
     };
 
-    sendLocation(); // ส่งทันทีครั้งแรก
-    sendTimer = setInterval(sendLocation, 15000); // ส่งซ้ำทุก 15 วินาที
+    sendLocation();
+    sendTimer = setInterval(sendLocation, 15000);
   }
 
   function stopSending() {
@@ -141,7 +137,6 @@
     document.getElementById('senderStatus').innerText = 'หยุดการส่งพิกัดแล้ว';
   }
 
-  // --- ฟังก์ชันฝั่งผู้ดูแล (Monitor) ---
   function startMonitoring() {
     const phone = document.getElementById('searchPhone').value.trim();
     if (phone.length < 9) return alert('กรุณากรอกเบอร์โทรศัพท์ที่ต้องการค้นหาครับ');
@@ -149,7 +144,7 @@
     document.getElementById('btnStopMon').classList.remove('hidden');
     fetchRoute(phone);
     clearInterval(monitorTimer);
-    monitorTimer = setInterval(() => fetchRoute(phone), 10000); // ดึงข้อมูลใหม่ทุก 10 วินาที
+    monitorTimer = setInterval(() => fetchRoute(phone), 10000);
   }
 
   function stopMonitoring() {
@@ -160,12 +155,12 @@
 
   function fetchRoute(phone) {
     document.getElementById('monitorStatus').innerText = `กำลังดึงข้อมูลเส้นทางของเบอร์ ${phone}...`;
-    fetch(`${SCRIPT_URL}?phone=${encodeURIComponent(phone)}`)
+    fetch(`${SCRIPT_URL}?action=get&phone=${encodeURIComponent(phone)}`)
       .then(res => res.json())
       .then(result => {
         const points = result.data;
         if (!points || points.length === 0) {
-          document.getElementById('monitorStatus').innerText = `⚠️ ยังไม่พบข้อมูลการเดินทางของเบอร์ ${phone}`;
+          document.getElementById('monitorStatus').innerText = `⚠️ ยังไม่พบข้อมูลการเดินทางของเบอร์ ${phone} ในชีต Tracking`;
           return;
         }
 
@@ -175,12 +170,10 @@
         const first = points[0];
         const latest = points[points.length - 1];
 
-        // หมุดจุดเริ่มต้น
         if (startMarker) map.removeLayer(startMarker);
         startMarker = L.circleMarker([first.lat, first.lng], { color: '#16a34a', radius: 7 }).addTo(map)
           .bindPopup(`จุดเริ่มต้น: ${first.time}`);
 
-        // หมุดตำแหน่งล่าสุด
         updateMapSingle(latest.lat, latest.lng, 
           `<b>เบอร์: ${latest.phone}</b> (${latest.name})<br>อัปเดตล่าสุด: ${latest.time}<br>ความเร็ว: ${latest.speed} กม./ชม.`
         );
@@ -189,7 +182,7 @@
           `✅ พบพิกัดทั้งหมด <b>${points.length} จุด</b> | ล่าสุดเวลา <b>${latest.time}</b> (ความเร็ว ${latest.speed} กม./ชม.)`;
       })
       .catch(err => {
-        document.getElementById('monitorStatus').innerText = `❌ ดึงข้อมูลผิดพลาด: ${err}`;
+        document.getElementById('monitorStatus').innerText = `❌ ดึงข้อมูลผิดพลาด: ${err.message}`;
       });
   }
 
