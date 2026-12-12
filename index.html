@@ -14,25 +14,16 @@
   .card { background: #fff; padding: 16px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); margin-bottom: 12px; }
   .form-group { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
   input { padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; flex: 1; min-width: 160px; }
-  button.action { padding: 10px 16px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 14px; color: #fff; }
+  button.action { padding: 10px 18px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 14px; color: #fff; }
   .btn-green { background: #16a34a; }
   .btn-red { background: #dc2626; }
   .btn-blue { background: #2563eb; }
-  .btn-dark { background: #0f172a; }
   #map { height: 55vh; width: 100%; border-radius: 10px; border: 1px solid #cbd5e1; background: #e2e8f0; }
   .status-box { padding: 10px; background: #f8fafc; border-left: 4px solid #2563eb; font-size: 14px; margin-top: 8px; word-break: break-word; }
-  .hidden { display: none !important; }
-  .dim-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; color: #4ade80; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; }
+  .hidden { display: none; }
 </style>
 </head>
 <body>
-
-<div id="dimScreen" class="dim-overlay hidden" onclick="toggleDim(false)">
-  <div style="font-size: 42px; margin-bottom: 10px;">📡</div>
-  <h3>กำลังส่งพิกัด GPS ต่อเนื่อง...</h3>
-  <p style="color: #94a3b8; font-size: 14px;">โหมดประหยัดแบตเตอรี่ (เลี้ยงหน้าจอไม่ให้หลับ)<br>แตะหน้าจอ 1 ครั้งเพื่อกลับสู่หน้าปกติ</p>
-  <div id="dimStatus" style="font-size: 14px; margin-top: 15px; color: #38bdf8;"></div>
-</div>
 
 <div class="container">
   <div class="tabs">
@@ -47,11 +38,8 @@
       <input type="tel" id="sendPhone" placeholder="เบอร์โทรศัพท์อ้างอิง (เช่น 0812345678)" maxlength="10">
       <input type="text" id="sendName" placeholder="ชื่อผู้เดินทาง / ทะเบียนรถ">
     </div>
-    <div style="display:flex; flex-wrap:wrap; gap:8px;">
-      <button class="action btn-green" id="btnStartSend" onclick="startSending()">▶ เริ่มส่งพิกัด (ทุก 15 วินาที)</button>
-      <button class="action btn-red hidden" id="btnStopSend" onclick="stopSending()">⏹ หยุดส่งพิกัด</button>
-      <button class="action btn-dark hidden" id="btnDim" onclick="toggleDim(true)">🌙 พักหน้าจอแบบมืด</button>
-    </div>
+    <button class="action btn-green" id="btnStartSend" onclick="startSending()">▶ เริ่มส่งพิกัด (ทุก 15 วินาที)</button>
+    <button class="action btn-red hidden" id="btnStopSend" onclick="stopSending()">⏹ หยุดส่งพิกัด</button>
     <div class="status-box" id="senderStatus">สถานะ: กรอกเบอร์โทรแล้วกดเริ่มส่งพิกัด</div>
   </div>
 
@@ -70,14 +58,16 @@
 </div>
 
 <script>
-  // ⚠️ บรรทัดที่ 72: นำ URL ของ Google Apps Script (/exec) มาวางตรงนี้
+  // ⚠️ บรรทัดที่ 62: นำ URL ของ Google Apps Script (/exec) มาวางตรงนี้
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxhu9DHnLwNbWN_hyRaPWV1MXNfKMrUNub4BvSgv8ZaDEC1ucMuxh0ohigoIyLtIml9Qg/exec";
 
   let map = null, marker = null, startMarker = null, polyline = null;
-  let sendTimer = null, monitorTimer = null, wakeLock = null;
+  let sendTimer = null, monitorTimer = null;
 
+  // โหลดไฟล์แผนที่ Leaflet อัตโนมัติ (แบบไม่ให้ลิงก์ถูกตัด)
   (function loadLeaflet() {
-    const cdnBase = new Array("https://cdnjs", "cloudflare", "com/ajax/libs/leaflet/1.9.4").join(".");
+    const cdnBase = ["https://cdnjs", "cloudflare", "com/ajax/libs/leaflet/1.9.4"].join(".");
+    
     const css = document.createElement('link');
     css.rel = 'stylesheet';
     css.href = cdnBase + '/leaflet.min.css';
@@ -90,9 +80,11 @@
   })();
 
   function initMap() {
-    map = L.map('map').setView(new Array(13.8037, 100.5385), 13);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(map);
-    polyline = L.polyline(new Array(), { color: '#2563eb', weight: 5 }).addTo(map);
+    map = L.map('map').setView([13.8037, 100.5385], 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap'
+    }).addTo(map);
+    polyline = L.polyline([], { color: '#2563eb', weight: 5 }).addTo(map);
   }
 
   function switchMode(mode) {
@@ -100,22 +92,8 @@
     document.getElementById('tabMonitor').classList.toggle('active', mode === 'monitor');
     document.getElementById('panelSender').classList.toggle('hidden', mode !== 'sender');
     document.getElementById('panelMonitor').classList.toggle('hidden', mode !== 'monitor');
-    if (map) setTimeout(function() { map.invalidateSize(); }, 200);
+    if (map) setTimeout(() => map.invalidateSize(), 200);
   }
-
-  function toggleDim(show) {
-    document.getElementById('dimScreen').classList.toggle('hidden', !show);
-  }
-
-  async function requestWakeLock() {
-    try {
-      if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen');
-    } catch (e) {}
-  }
-
-  document.addEventListener('visibilitychange', function() {
-    if (document.visibilityState === 'visible' && sendTimer !== null) requestWakeLock();
-  });
 
   function startSending() {
     const phone = document.getElementById('sendPhone').value.trim();
@@ -123,38 +101,35 @@
     if (phone.length < 9) return alert('กรุณากรอกเบอร์โทรศัพท์ให้ถูกต้องครับ');
     if (!navigator.geolocation) return alert('อุปกรณ์ไม่รองรับ GPS');
 
-    requestWakeLock();
-
     document.getElementById('btnStartSend').classList.add('hidden');
     document.getElementById('btnStopSend').classList.remove('hidden');
-    document.getElementById('btnDim').classList.remove('hidden');
     document.getElementById('sendPhone').disabled = true;
 
-    const sendLocation = function() {
+    const sendLocation = () => {
       document.getElementById('senderStatus').innerText = 'กำลังค้นหาสัญญาณ GPS จากอุปกรณ์...';
       navigator.geolocation.getCurrentPosition(
-        function(pos) {
+        (pos) => {
           const lat = pos.coords.latitude;
           const lng = pos.coords.longitude;
           const speed = pos.coords.speed ? (pos.coords.speed * 3.6).toFixed(1) : 0;
 
-          const queryUrl = SCRIPT_URL + '?action=save&phone=' + encodeURIComponent(phone) + '&name=' + encodeURIComponent(name) + '&lat=' + lat + '&lng=' + lng + '&speed=' + speed;
+          const queryUrl = `${SCRIPT_URL}?action=save&phone=${encodeURIComponent(phone)}&name=${encodeURIComponent(name)}&lat=${lat}&lng=${lng}&speed=${speed}`;
 
           fetch(queryUrl, { mode: 'no-cors' })
-            .then(function() {
+            .then(() => {
               const now = new Date().toLocaleTimeString('th-TH');
-              const msg = '✅ ส่งพิกัดขึ้น Google Sheets แล้วเมื่อ <b>' + now + '</b><br>พิกัด: ' + lat.toFixed(5) + ', ' + lng.toFixed(5);
-              document.getElementById('senderStatus').innerHTML = msg;
-              document.getElementById('dimStatus').innerHTML = msg;
+              document.getElementById('senderStatus').innerHTML = `✅ ส่งพิกัดขึ้น Google Sheets แล้วเมื่อ <b>${now}</b><br>พิกัด: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
             })
-            .catch(function(err) {
-              document.getElementById('senderStatus').innerText = '❌ ส่งข้อมูลไม่สำเร็จ: ' + err.message;
+            .catch(err => {
+              document.getElementById('senderStatus').innerText = `❌ ส่งข้อมูลไม่สำเร็จ: ${err.message}`;
             });
 
-          try { updateMapSingle(lat, lng, 'ตำแหน่งของคุณ (' + phone + ')'); } catch (e) {}
+          try {
+            updateMapSingle(lat, lng, `ตำแหน่งของคุณ (${phone})`);
+          } catch (e) {}
         },
-        function(err) {
-          document.getElementById('senderStatus').innerText = '❌ ดึง GPS ไม่ได้: ' + err.message;
+        (err) => {
+          document.getElementById('senderStatus').innerText = `❌ ดึง GPS ไม่ได้ (รหัส ${err.code}): ${err.message}`;
         },
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
       );
@@ -166,12 +141,8 @@
 
   function stopSending() {
     clearInterval(sendTimer);
-    sendTimer = null;
-    if (wakeLock !== null) { wakeLock.release(); wakeLock = null; }
-    toggleDim(false);
     document.getElementById('btnStartSend').classList.remove('hidden');
     document.getElementById('btnStopSend').classList.add('hidden');
-    document.getElementById('btnDim').classList.add('hidden');
     document.getElementById('sendPhone').disabled = false;
     document.getElementById('senderStatus').innerText = 'หยุดการส่งพิกัดแล้ว';
   }
@@ -183,7 +154,7 @@
     document.getElementById('btnStopMon').classList.remove('hidden');
     fetchRoute(phone);
     clearInterval(monitorTimer);
-    monitorTimer = setInterval(function() { fetchRoute(phone); }, 10000);
+    monitorTimer = setInterval(() => fetchRoute(phone), 10000);
   }
 
   function stopMonitoring() {
@@ -193,16 +164,50 @@
   }
 
   function fetchRoute(phone) {
-    document.getElementById('monitorStatus').innerText = 'กำลังดึงข้อมูลเส้นทางของเบอร์ ' + phone + '...';
-    fetch(SCRIPT_URL + '?action=get&phone=' + encodeURIComponent(phone), { redirect: 'follow' })
-      .then(function(res) { return res.json(); })
-      .then(function(result) {
+    document.getElementById('monitorStatus').innerText = `กำลังดึงข้อมูลเส้นทางของเบอร์ ${phone}...`;
+    fetch(`${SCRIPT_URL}?action=get&phone=${encodeURIComponent(phone)}`, { redirect: 'follow' })
+      .then(res => res.json())
+      .then(result => {
         const points = result.data;
         if (!points || points.length === 0) {
-          document.getElementById('monitorStatus').innerText = '⚠️ ยังไม่พบข้อมูลของเบอร์ ' + phone + ' ในชีต Tracking';
+          document.getElementById('monitorStatus').innerText = `⚠️ ยังไม่พบข้อมูลของเบอร์ ${phone} ในชีต Tracking`;
           return;
         }
 
-        const latLngs = points.map(function(p) { return new Array(p.lat, p.lng); });
+        const latLngs = points.map(p => [p.lat, p.lng]);
         if (polyline) polyline.setLatLngs(latLngs);
 
+        const first = points[0];
+        const latest = points[points.length - 1];
+
+        if (map) {
+          if (startMarker) map.removeLayer(startMarker);
+          startMarker = L.circleMarker([first.lat, first.lng], { color: '#16a34a', radius: 7 }).addTo(map)
+            .bindPopup(`จุดเริ่มต้น: ${first.time}`);
+        }
+
+        updateMapSingle(latest.lat, latest.lng, 
+          `<b>เบอร์: ${latest.phone}</b> (${latest.name})<br>อัปเดตล่าสุด: ${latest.time}<br>ความเร็ว: ${latest.speed} กม./ชม.`
+        );
+
+        document.getElementById('monitorStatus').innerHTML = 
+          `✅ พบพิกัดทั้งหมด <b>${points.length} จุด</b> | ล่าสุดเวลา <b>${latest.time}</b> (ความเร็ว ${latest.speed} กม./ชม.)`;
+      })
+      .catch(err => {
+        document.getElementById('monitorStatus').innerText = `❌ ดึงข้อมูลผิดพลาด: ${err.message}`;
+      });
+  }
+
+  function updateMapSingle(lat, lng, popupText) {
+    if (!map) return;
+    if (!marker) {
+      marker = L.marker([lat, lng]).addTo(map);
+    } else {
+      marker.setLatLng([lat, lng]);
+    }
+    marker.bindPopup(popupText).openPopup();
+    map.setView([lat, lng], 16);
+  }
+</script>
+</body>
+</html>
