@@ -61,12 +61,11 @@
 
 <script>
   // ⚠️ วาง URL ของ Google Apps Script Web App ตรงนี้
-  const SCRIPT_URL = "https://script.google.com/macros/library/d/1Pckii6j3uMHssMFyA1a5TuDL8Y7IVNQbQAiwp8VrPvk0kwRidaneZLyM/2";
+  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxhu9DHnLwNbWN_hyRaPWV1MXNfKMrUNub4BvSgv8ZaDEC1ucMuxh0ohigoIyLtIml9Qg/exec";
 
   let map = null, marker = null, startMarker = null, polyline = null;
   let sendTimer = null, monitorTimer = null;
 
-  // โหลดแผนที่เมื่อหน้าเว็บพร้อม
   window.onload = function() {
     if (typeof L !== 'undefined') {
       map = L.map('map').setView([13.8037, 100.5385], 13);
@@ -107,7 +106,6 @@
 
           document.getElementById('senderStatus').innerText = `ได้พิกัดแล้ว (${lat.toFixed(5)}, ${lng.toFixed(5)}) กำลังส่งเข้า Google Sheets...`;
 
-          // ส่งข้อมูลขึ้น Google Sheets ทันที
           const queryUrl = `${SCRIPT_URL}?action=save&phone=${encodeURIComponent(phone)}&name=${encodeURIComponent(name)}&lat=${lat}&lng=${lng}&speed=${speed}`;
 
           fetch(queryUrl)
@@ -124,7 +122,6 @@
               document.getElementById('senderStatus').innerText = `❌ ส่งข้อมูลไม่สำเร็จ: ${err.message}`;
             });
 
-          // อัปเดตหมุดบนแผนที่
           try {
             updateMapSingle(lat, lng, `ตำแหน่งของคุณ (${phone})`);
           } catch (e) {}
