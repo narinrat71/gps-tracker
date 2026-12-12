@@ -4,8 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ระบบ Monitor เส้นทางผ่าน Google Sheets</title>
-<link rel="stylesheet" href="https://unpkg.com" />
-<script src="https://unpkg.com"></script>
 <style>
   * { box-sizing: border-box; }
   body { font-family: 'Sarabun', sans-serif; margin: 0; padding: 12px; background: #f1f5f9; color: #1e293b; }
@@ -60,23 +58,32 @@
 </div>
 
 <script>
-  // ⚠️ วาง URL ของ Google Apps Script Web App ตรงนี้
+  // ⚠️ นำ URL ของ Google Apps Script (/exec) มาวางตรงนี้
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxhu9DHnLwNbWN_hyRaPWV1MXNfKMrUNub4BvSgv8ZaDEC1ucMuxh0ohigoIyLtIml9Qg/exec";
 
   let map = null, marker = null, startMarker = null, polyline = null;
   let sendTimer = null, monitorTimer = null;
 
-  window.onload = function() {
-    if (typeof L !== 'undefined') {
-      map = L.map('map').setView([13.8037, 100.5385], 13);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© OpenStreetMap'
-      }).addTo(map);
-      polyline = L.polyline([], { color: '#2563eb', weight: 5 }).addTo(map);
-    } else {
-      document.getElementById('map').innerHTML = '<p style="padding:20px;text-align:center;">ไม่สามารถโหลดแผนที่ได้ (ตรวจสอบอินเทอร์เน็ต)</p>';
-    }
-  };
+  // โหลดไฟล์แผนที่ Leaflet อัตโนมัติ
+  (function loadLeaflet() {
+    const css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = 'https://' + 'https://cloudflare.com';
+    document.head.appendChild(css);
+
+    const script = document.createElement('script');
+    script.src = 'https://' + 'https://cloudflare.com';
+    script.onload = initMap;
+    document.head.appendChild(script);
+  })();
+
+  function initMap() {
+    map = L.map('map').setView([13.8037, 100.5385], 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap'
+    }).addTo(map);
+    polyline = L.polyline([], { color: '#2563eb', weight: 5 }).addTo(map);
+  }
 
   function switchMode(mode) {
     document.getElementById('tabSender').classList.toggle('active', mode === 'sender');
@@ -104,19 +111,12 @@
           const lng = pos.coords.longitude;
           const speed = pos.coords.speed ? (pos.coords.speed * 3.6).toFixed(1) : 0;
 
-          document.getElementById('senderStatus').innerText = `ได้พิกัดแล้ว (${lat.toFixed(5)}, ${lng.toFixed(5)}) กำลังส่งเข้า Google Sheets...`;
-
           const queryUrl = `${SCRIPT_URL}?action=save&phone=${encodeURIComponent(phone)}&name=${encodeURIComponent(name)}&lat=${lat}&lng=${lng}&speed=${speed}`;
 
-          fetch(queryUrl)
-            .then(res => res.json())
-            .then(data => {
-              if (data.status === 'success') {
-                const now = new Date().toLocaleTimeString('th-TH');
-                document.getElementById('senderStatus').innerHTML = `✅ บันทึกลง Google Sheets สำเร็จเมื่อ <b>${now}</b><br>พิกัด: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-              } else {
-                document.getElementById('senderStatus').innerText = `⚠️ Google Sheets แจ้งเตือน: ${data.message}`;
-              }
+          fetch(queryUrl, { mode: 'no-cors' })
+            .then(() => {
+              const now = new Date().toLocaleTimeString('th-TH');
+              document.getElementById('senderStatus').innerHTML = `✅ ส่งพิกัดขึ้น Google Sheets แล้วเมื่อ <b>${now}</b><br>พิกัด: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
             })
             .catch(err => {
               document.getElementById('senderStatus').innerText = `❌ ส่งข้อมูลไม่สำเร็จ: ${err.message}`;
@@ -163,7 +163,7 @@
 
   function fetchRoute(phone) {
     document.getElementById('monitorStatus').innerText = `กำลังดึงข้อมูลเส้นทางของเบอร์ ${phone}...`;
-    fetch(`${SCRIPT_URL}?action=get&phone=${encodeURIComponent(phone)}`)
+    fetch(`${SCRIPT_URL}?action=get&phone=${encodeURIComponent(phone)}`, { redirect: 'follow' })
       .then(res => res.json())
       .then(result => {
         const points = result.data;
