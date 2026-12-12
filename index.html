@@ -58,21 +58,23 @@
 </div>
 
 <script>
-  // ⚠️ นำ URL ของ Google Apps Script (/exec) มาวางตรงนี้
+  // ⚠️ บรรทัดที่ 62: นำ URL ของ Google Apps Script (/exec) มาวางตรงนี้
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxhu9DHnLwNbWN_hyRaPWV1MXNfKMrUNub4BvSgv8ZaDEC1ucMuxh0ohigoIyLtIml9Qg/exec";
 
   let map = null, marker = null, startMarker = null, polyline = null;
   let sendTimer = null, monitorTimer = null;
 
-  // โหลดไฟล์แผนที่ Leaflet อัตโนมัติ
+  // โหลดไฟล์แผนที่ Leaflet อัตโนมัติ (แบบไม่ให้ลิงก์ถูกตัด)
   (function loadLeaflet() {
+    const cdnBase = ["https://cdnjs", "cloudflare", "com/ajax/libs/leaflet/1.9.4"].join(".");
+    
     const css = document.createElement('link');
     css.rel = 'stylesheet';
-    css.href = 'https://' + 'https://cloudflare.com';
+    css.href = cdnBase + '/leaflet.min.css';
     document.head.appendChild(css);
 
     const script = document.createElement('script');
-    script.src = 'https://' + 'https://cloudflare.com';
+    script.src = cdnBase + '/leaflet.min.js';
     script.onload = initMap;
     document.head.appendChild(script);
   })();
