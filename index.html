@@ -13,8 +13,8 @@
   .tab-btn.active { background: #2563eb; color: #fff; }
   .card { background: #fff; padding: 12px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); margin-bottom: 8px; }
   .form-group { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-  input { padding: 7px 8px; border: 1px solid #cbd5e1; border-radius: 5px; font-size: 13px; flex: 1; min-width: 90px; }
-  button.action { padding: 7px 10px; border: none; border-radius: 5px; font-weight: bold; cursor: pointer; font-size: 12px; color: #fff; white-space: nowrap; }
+  input { padding: 8px; border: 1px solid #cbd5e1; border-radius: 5px; font-size: 13px; flex: 1; min-width: 90px; }
+  button.action { padding: 8px 12px; border: none; border-radius: 5px; font-weight: bold; cursor: pointer; font-size: 12px; color: #fff; white-space: nowrap; }
   .btn-green { background: #16a34a; }
   .btn-red { background: #dc2626; }
   .btn-blue { background: #2563eb; }
@@ -90,14 +90,70 @@
   // ⚠️ บรรทัดที่ 84: นำ URL ของ Google Apps Script (/exec) มาวางตรงนี้
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxhu9DHnLwNbWN_hyRaPWV1MXNfKMrUNub4BvSgv8ZaDEC1ucMuxh0ohigoIyLtIml9Qg/exec";
 
-  const slotColors = ['#2563eb', '#dc2626', '#16a34a', '#9333ea'];
+  const slotColors = new Array('#2563eb', '#dc2626', '#16a34a', '#9333ea');
   let senderMap = null, senderMarker = null, sendTimer = null;
   let wakeLock = null;
-  let slots = [];
+  let slots = new Array();
   let expandedSlot = -1;
 
+  // สร้างกล่อง UI ทั้ง 4 ช่องทันที (ไม่ต้องรอแผนที่โหลด)
+  function buildUI() {
+    const savedPhone = localStorage.getItem('gps_sender_phone');
+    const savedName = localStorage.getItem('gps_sender_name');
+    if (savedPhone) document.getElementById('sendPhone').value = savedPhone;
+    if (savedName) document.getElementById('sendName').value = savedName;
+
+    let savedSlots = new Array('', '', '', '');
+    try {
+      const raw = localStorage.getItem('gps_monitor_4slots');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.length === 4) savedSlots = parsed;
+      }
+    } catch (e) {}
+
+    const grid = document.getElementById('grid4Container');
+    grid.innerHTML = '';
+
+    for (let i = 0; i < 4; i++) {
+      const color = slotColors.at(i);
+      const box = document.createElement('div');
+      box.className = 'mon-box';
+      box.id = 'monBox_' + i;
+      box.innerHTML = `
+        <div class="mon-header">
+          <span class="mon-badge" style="background:${color}">จอ ${i + 1}</span>
+          <input type="tel" id="phoneInput_${i}" value="${savedSlots.at(i)}" placeholder="เบอร์ที่ ${i + 1}" maxlength="10">
+          <button class="action btn-blue" id="btnTrack_${i}" onclick="toggleSlot(${i})">ค้นหา</button>
+          <button class="action btn-gray" id="btnExp_${i}" onclick="toggleExpand(${i})" title="ขยายเต็มจอ">⛶</button>
+        </div>
+        <div class="mon-map" id="mapSlot_${i}"></div>
+        <div class="mon-status" id="statusSlot_${i}" style="border-left-color:${color}">รอระบุเบอร์โทร</div>
+      `;
+      grid.appendChild(box);
+      slots.push({ map: null, polyline: null, marker: null, startMarker: null, timer: null, isTracking: false });
+    }
+  }
+
+  // โหลดแผนที่ Leaflet
+  function initMaps() {
+    if (typeof L === 'undefined') return;
+    senderMap = L.map('senderMap').setView(new Array(13.8037, 100.5385), 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OSM' }).addTo(senderMap);
+
+    for (let i = 0; i < 4; i++) {
+      const m = L.map('mapSlot_' + i).setView(new Array(13.8037, 100.5385), 12);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OSM' }).addTo(m);
+      const poly = L.polyline(new Array(), { color: slotColors.at(i), weight: 5 }).addTo(m);
+      slots.at(i).map = m;
+      slots.at(i).polyline = poly;
+    }
+  }
+
+  buildUI();
+
   (function loadLeaflet() {
-    const cdnBase = ["https://cdnjs", "cloudflare", "com/ajax/libs/leaflet/1.9.4"].join(".");
+    const cdnBase = new Array("https://cdnjs", "cloudflare", "com/ajax/libs/leaflet/1.9.4").join(".");
     const css = document.createElement('link');
     css.rel = 'stylesheet';
     css.href = cdnBase + '/leaflet.min.css';
@@ -105,61 +161,13 @@
 
     const script = document.createElement('script');
     script.src = cdnBase + '/leaflet.min.js';
-    script.onload = initAll;
+    script.onload = initMaps;
     document.head.appendChild(script);
   })();
 
-  function initAll() {
-    senderMap = L.map('senderMap').setView([13.8037, 100.5385], 13);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(senderMap);
-
-    const savedPhone = localStorage.getItem('gps_sender_phone');
-    const savedName = localStorage.getItem('gps_sender_name');
-    if (savedPhone) document.getElementById('sendPhone').value = savedPhone;
-    if (savedName) document.getElementById('sendName').value = savedName;
-
-    let savedSlots = ['', '', '', ''];
-    try {
-      const raw = localStorage.getItem('gps_monitor_4slots');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length === 4) {
-          savedSlots = parsed;
-        }
-      }
-    } catch (e) {}
-
-    const grid = document.getElementById('grid4Container');
-
-    for (let i = 0; i < 4; i++) {
-      const box = document.createElement('div');
-      box.className = 'mon-box';
-      box.id = 'monBox_' + i;
-      box.innerHTML = `
-        <div class="mon-header">
-          <span class="mon-badge" style="background:${slotColors[i]}">จอ ${i + 1}</span>
-          <input type="tel" id="phoneInput_${i}" value="${savedSlots[i]}" placeholder="เบอร์ที่ ${i + 1}" maxlength="10">
-          <button class="action btn-blue" id="btnTrack_${i}" onclick="toggleSlot(${i})">ค้นหา</button>
-          <button class="action btn-gray" id="btnExp_${i}" onclick="toggleExpand(${i})" title="ขยายเต็มจอ">⛶</button>
-        </div>
-        <div class="mon-map" id="mapSlot_${i}"></div>
-        <div class="mon-status" id="statusSlot_${i}" style="border-left-color:${slotColors[i]}">รอระบุเบอร์โทร</div>
-      `;
-      grid.appendChild(box);
-
-      const m = L.map('mapSlot_' + i).setView([13.8037, 100.5385], 12);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OSM' }).addTo(m);
-      const poly = L.polyline([], { color: slotColors[i], weight: 5 }).addTo(m);
-
-      slots.push({ map: m, polyline: poly, marker: null, startMarker: null, timer: null, isTracking: false });
-    }
-  }
-
   async function requestWakeLock() {
     try {
-      if ('wakeLock' in navigator) {
-        wakeLock = await navigator.wakeLock.request('screen');
-      }
+      if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen');
     } catch (err) {}
   }
 
@@ -170,9 +178,7 @@
   }
 
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && sendTimer !== null) {
-      requestWakeLock();
-    }
+    if (document.visibilityState === 'visible' && sendTimer !== null) requestWakeLock();
   });
 
   function toggleDimScreen(show) {
@@ -187,7 +193,7 @@
 
     setTimeout(() => {
       if (mode === 'sender' && senderMap) senderMap.invalidateSize();
-      if (mode === 'monitor') slots.forEach(s => s.map.invalidateSize());
+      if (mode === 'monitor') slots.forEach(s => { if (s.map) s.map.invalidateSize(); });
     }, 250);
   }
 
@@ -202,9 +208,3 @@
 
     requestWakeLock();
 
-    document.getElementById('btnStartSend').classList.add('hidden');
-    document.getElementById('btnStopSend').classList.remove('hidden');
-    document.getElementById('btnDim').classList.remove('hidden');
-    document.getElementById('sendPhone').disabled = true;
-
-    const sendLocation = () => {
