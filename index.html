@@ -15,11 +15,7 @@
   .form-group { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
   input { padding: 9px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; flex: 1; min-width: 100px; }
   button.action { padding: 9px 14px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 13px; color: #fff; white-space: nowrap; }
-  .btn-green { background: #16a34a; }
-  .btn-red { background: #dc2626; }
-  .btn-blue { background: #2563eb; }
-  .btn-gray { background: #475569; }
-  .btn-dark { background: #0f172a; }
+  .btn-green { background: #16a34a; } .btn-red { background: #dc2626; } .btn-blue { background: #2563eb; } .btn-gray { background: #475569; } .btn-dark { background: #0f172a; }
   .status-box { padding: 10px; background: #f8fafc; border-left: 4px solid #2563eb; font-size: 14px; margin-top: 10px; word-break: break-word; }
   .hidden { display: none !important; }
   .dim-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; color: #4ade80; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; }
@@ -76,30 +72,36 @@
 </div>
 
 <script>
-  // ⚠️ บรรทัดที่ 71: วาง URL ของ Google Apps Script (/exec) ตรงนี้
+  // ⚠️ บรรทัดที่ 74: วาง URL ของ Google Apps Script (/exec) ตรงนี้
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxhu9DHnLwNbWN_hyRaPWV1MXNfKMrUNub4BvSgv8ZaDEC1ucMuxh0ohigoIyLtIml9Qg/exec";
 
-  const colors = ['#2563eb', '#dc2626', '#16a34a', '#9333ea'];
+  const colors = new Array('#2563eb', '#dc2626', '#16a34a', '#9333ea');
   let sMap = null, sMarker = null, sendTimer = null, wakeLock = null, expSlot = -1;
-  const slots = [];
+  const slots = new Array();
 
-  // สร้างตาราง 4 ช่องทันที
   const grid = document.getElementById('grid4Container');
-  const savedSlots = JSON.parse(localStorage.getItem('gps_4slots') || '["","","",""]');
+  let savedSlots = new Array('', '', '', '');
+  try {
+    const raw = localStorage.getItem('gps_4slots');
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (p && p.length === 4) savedSlots = p;
+    }
+  } catch (e) {}
+
   for (let i = 0; i < 4; i++) {
+    const c = colors.at(i);
     const div = document.createElement('div');
     div.className = 'mon-box';
     div.id = 'box_' + i;
-    div.innerHTML = `
-      <div class="mon-header">
-        <span class="mon-badge" style="background:${colors[i]}">จอ ${i + 1}</span>
-        <input type="tel" id="inp_${i}" value="${savedSlots[i] || ''}" placeholder="เบอร์ที่ ${i + 1}" maxlength="10">
-        <button class="action btn-blue" id="btn_${i}" onclick="toggleSlot(${i})">ค้นหา</button>
-        <button class="action btn-gray" id="exp_${i}" onclick="toggleExp(${i})">⛶</button>
-      </div>
-      <div class="mon-map" id="map_${i}"></div>
-      <div class="mon-status" id="st_${i}" style="border-left-color:${colors[i]}">รอระบุเบอร์โทร</div>
-    `;
+    div.innerHTML = '<div class="mon-header">' +
+      '<span class="mon-badge" style="background:' + c + '">จอ ' + (i + 1) + '</span>' +
+      '<input type="tel" id="inp_' + i + '" value="' + (savedSlots.at(i) || '') + '" placeholder="เบอร์ที่ ' + (i + 1) + '" maxlength="10">' +
+      '<button class="action btn-blue" id="btn_' + i + '" onclick="toggleSlot(' + i + ')">ค้นหา</button>' +
+      '<button class="action btn-gray" id="exp_' + i + '" onclick="toggleExp(' + i + ')">⛶</button>' +
+      '</div>' +
+      '<div class="mon-map" id="map_' + i + '"></div>' +
+      '<div class="mon-status" id="st_' + i + '" style="border-left-color:' + c + '">รอระบุเบอร์โทร</div>';
     grid.appendChild(div);
     slots.push({ map: null, poly: null, mk: null, stMk: null, timer: null, active: false });
   }
@@ -107,8 +109,7 @@
   document.getElementById('sendPhone').value = localStorage.getItem('gps_s_phone') || '';
   document.getElementById('sendName').value = localStorage.getItem('gps_s_name') || '';
 
-  // โหลดแผนที่ Leaflet
-  const cdn = ['https://cdnjs', 'cloudflare', 'com/ajax/libs/leaflet/1.9.4'].join('.');
+  const cdn = new Array('https://cdnjs', 'cloudflare', 'com/ajax/libs/leaflet/1.9.4').join('.');
   const css = document.createElement('link');
   css.rel = 'stylesheet'; css.href = cdn + '/leaflet.min.css';
   document.head.appendChild(css);
@@ -116,13 +117,13 @@
   const js = document.createElement('script');
   js.src = cdn + '/leaflet.min.js';
   js.onload = function() {
-    sMap = L.map('senderMap').setView([13.8037, 100.5385], 13);
+    sMap = L.map('senderMap').setView(new Array(13.8037, 100.5385), 13);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(sMap);
     for (let i = 0; i < 4; i++) {
-      const m = L.map('map_' + i).setView([13.8037, 100.5385], 12);
+      const m = L.map('map_' + i).setView(new Array(13.8037, 100.5385), 12);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(m);
-      slots[i].map = m;
-      slots[i].poly = L.polyline([], { color: colors[i], weight: 5 }).addTo(m);
+      slots.at(i).map = m;
+      slots.at(i).poly = L.polyline(new Array(), { color: colors.at(i), weight: 5 }).addTo(m);
     }
   };
   document.head.appendChild(js);
@@ -132,9 +133,9 @@
     document.getElementById('tabMonitor').classList.toggle('active', mode === 'monitor');
     document.getElementById('panelSender').classList.toggle('hidden', mode !== 'sender');
     document.getElementById('panelMonitor').classList.toggle('hidden', mode !== 'monitor');
-    setTimeout(() => {
+    setTimeout(function() {
       if (mode === 'sender' && sMap) sMap.invalidateSize();
-      if (mode === 'monitor') slots.forEach(s => { if (s.map) s.map.invalidateSize(); });
+      if (mode === 'monitor') slots.forEach(function(s) { if (s.map) s.map.invalidateSize(); });
     }, 200);
   }
 
@@ -157,26 +158,20 @@
     document.getElementById('btnDim').classList.remove('hidden');
     document.getElementById('sendPhone').disabled = true;
 
-    const sendLoc = () => {
+    const sendLoc = function() {
       document.getElementById('senderStatus').innerText = 'กำลังค้นหาสัญญาณ GPS จากอุปกรณ์...';
-      navigator.geolocation.getCurrentPosition(pos => {
+      navigator.geolocation.getCurrentPosition(function(pos) {
         const lat = pos.coords.latitude, lng = pos.coords.longitude;
         const speed = pos.coords.speed ? (pos.coords.speed * 3.6).toFixed(1) : 0;
-        const url = `${SCRIPT_URL}?action=save&phone=${encodeURIComponent(phone)}&name=${encodeURIComponent(name)}&lat=${lat}&lng=${lng}&speed=${speed}`;
+        const url = SCRIPT_URL + '?action=save&phone=' + encodeURIComponent(phone) + '&name=' + encodeURIComponent(name) + '&lat=' + lat + '&lng=' + lng + '&speed=' + speed;
 
-        fetch(url, { mode: 'no-cors' }).then(() => {
+        fetch(url, { mode: 'no-cors' }).then(function() {
           const t = new Date().toLocaleTimeString('th-TH');
-          const msg = `✅ ส่งพิกัดสำเร็จเมื่อ <b>${t}</b> (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
+          const msg = '✅ ส่งพิกัดสำเร็จเมื่อ <b>' + t + '</b> (' + lat.toFixed(5) + ', ' + lng.toFixed(5) + ')';
           document.getElementById('senderStatus').innerHTML = msg;
           document.getElementById('dimStatus').innerHTML = msg;
-        }).catch(err => {
+        }).catch(function(err) {
           document.getElementById('senderStatus').innerText = '❌ ส่งไม่สำเร็จ: ' + err.message;
         });
 
         if (sMap) {
-          if (!sMarker) sMarker = L.marker([lat, lng]).addTo(sMap);
-          else sMarker.setLatLng([lat, lng]);
-          sMarker.bindPopup(`ตำแหน่งของคุณ (${phone})`).openPopup();
-          sMap.setView([lat, lng], 16);
-        }
-      }, err => {
