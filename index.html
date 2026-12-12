@@ -3,175 +3,206 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ระบบ Monitor เส้นทาง 4 เบอร์พร้อมกัน</title>
+<title>ระบบ Monitor เส้นทางผ่าน Google Sheets</title>
 <style>
   * { box-sizing: border-box; }
-  body { font-family: 'Sarabun', sans-serif; margin: 0; padding: 10px; background: #f1f5f9; color: #1e293b; }
-  .container { max-width: 1200px; margin: auto; }
-  .tabs { display: flex; gap: 8px; margin-bottom: 10px; }
+  body { font-family: 'Sarabun', sans-serif; margin: 0; padding: 12px; background: #f1f5f9; color: #1e293b; }
+  .container { max-width: 900px; margin: auto; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
   .tab-btn { flex: 1; padding: 12px; border: none; border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer; background: #cbd5e1; color: #334155; }
   .tab-btn.active { background: #2563eb; color: #fff; }
-  .card { background: #fff; padding: 14px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); margin-bottom: 10px; }
+  .card { background: #fff; padding: 16px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); margin-bottom: 12px; }
   .form-group { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-  input { padding: 9px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; flex: 1; min-width: 100px; }
-  button.action { padding: 9px 14px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 13px; color: #fff; white-space: nowrap; }
-  .btn-green { background: #16a34a; } .btn-red { background: #dc2626; } .btn-blue { background: #2563eb; } .btn-gray { background: #475569; } .btn-dark { background: #0f172a; }
-  .status-box { padding: 10px; background: #f8fafc; border-left: 4px solid #2563eb; font-size: 14px; margin-top: 10px; word-break: break-word; }
+  input { padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; flex: 1; min-width: 160px; }
+  button.action { padding: 10px 16px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 14px; color: #fff; }
+  .btn-green { background: #16a34a; }
+  .btn-red { background: #dc2626; }
+  .btn-blue { background: #2563eb; }
+  .btn-dark { background: #0f172a; }
+  #map { height: 55vh; width: 100%; border-radius: 10px; border: 1px solid #cbd5e1; background: #e2e8f0; }
+  .status-box { padding: 10px; background: #f8fafc; border-left: 4px solid #2563eb; font-size: 14px; margin-top: 8px; word-break: break-word; }
   .hidden { display: none !important; }
   .dim-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; color: #4ade80; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; }
-  #senderMap { height: 55vh; width: 100%; border-radius: 10px; border: 1px solid #cbd5e1; background: #e2e8f0; }
-  .grid-4 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-  .grid-4.single-mode { grid-template-columns: 1fr; }
-  .mon-box { background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px; display: flex; flex-direction: column; }
-  .mon-header { display: flex; gap: 5px; align-items: center; margin-bottom: 6px; }
-  .mon-badge { color: #fff; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; white-space: nowrap; }
-  .mon-map { height: 30vh; min-height: 200px; width: 100%; border-radius: 6px; border: 1px solid #e2e8f0; background: #e2e8f0; z-index: 1; }
-  .grid-4.single-mode .mon-map { height: 65vh; }
-  .mon-status { font-size: 12px; color: #334155; background: #f8fafc; padding: 6px 8px; border-radius: 4px; margin-top: 6px; border-left: 3px solid #2563eb; }
 </style>
 </head>
 <body>
 
 <div id="dimScreen" class="dim-overlay hidden" onclick="toggleDim(false)">
-  <div style="font-size: 40px; margin-bottom: 10px;">📡</div>
+  <div style="font-size: 42px; margin-bottom: 10px;">📡</div>
   <h3>กำลังส่งพิกัด GPS ต่อเนื่อง...</h3>
   <p style="color: #94a3b8; font-size: 14px;">โหมดประหยัดแบตเตอรี่ (เลี้ยงหน้าจอไม่ให้หลับ)<br>แตะหน้าจอ 1 ครั้งเพื่อกลับสู่หน้าปกติ</p>
-  <div id="dimStatus" style="font-size: 13px; margin-top: 15px; color: #38bdf8;"></div>
+  <div id="dimStatus" style="font-size: 14px; margin-top: 15px; color: #38bdf8;"></div>
 </div>
 
 <div class="container">
   <div class="tabs">
     <button class="tab-btn active" id="tabSender" onclick="switchMode('sender')">📱 1. โหมดผู้เดินทาง (ส่งพิกัด)</button>
-    <button class="tab-btn" id="tabMonitor" onclick="switchMode('monitor')">🖥️ 2. โหมดผู้ดูแล (ติดตาม 4 จอ)</button>
+    <button class="tab-btn" id="tabMonitor" onclick="switchMode('monitor')">🖥️ 2. โหมดผู้ดูแล (ติดตามเส้นทาง)</button>
   </div>
 
-  <div id="panelSender">
-    <div class="card">
-      <h3 style="margin-top:0;">ส่งพิกัดการเดินทางขึ้น Google Sheets</h3>
-      <div class="form-group">
-        <input type="tel" id="sendPhone" placeholder="เบอร์โทรศัพท์อ้างอิง (เช่น 0812345678)" maxlength="10">
-        <input type="text" id="sendName" placeholder="ชื่อผู้เดินทาง / ทะเบียนรถ">
-      </div>
-      <div style="display:flex; flex-wrap:wrap; gap:8px;">
-        <button class="action btn-green" id="btnStartSend" onclick="startSending()">▶ เริ่มส่งพิกัด (ทุก 15 วินาที)</button>
-        <button class="action btn-red hidden" id="btnStopSend" onclick="stopSending()">⏹ หยุดส่งพิกัด</button>
-        <button class="action btn-dark hidden" id="btnDim" onclick="toggleDim(true)">🌙 พักหน้าจอแบบมืด</button>
-      </div>
-      <div class="status-box" id="senderStatus">สถานะ: กรอกเบอร์โทรแล้วกดเริ่มส่งพิกัด</div>
+  <!-- โหมด 1: ผู้เดินทาง -->
+  <div class="card" id="panelSender">
+    <h3 style="margin-top:0;">ส่งพิกัดการเดินทางขึ้น Google Sheets</h3>
+    <div class="form-group">
+      <input type="tel" id="sendPhone" placeholder="เบอร์โทรศัพท์อ้างอิง (เช่น 0812345678)" maxlength="10">
+      <input type="text" id="sendName" placeholder="ชื่อผู้เดินทาง / ทะเบียนรถ">
     </div>
-    <div id="senderMap"></div>
+    <div style="display:flex; flex-wrap:wrap; gap:8px;">
+      <button class="action btn-green" id="btnStartSend" onclick="startSending()">▶ เริ่มส่งพิกัด (ทุก 15 วินาที)</button>
+      <button class="action btn-red hidden" id="btnStopSend" onclick="stopSending()">⏹ หยุดส่งพิกัด</button>
+      <button class="action btn-dark hidden" id="btnDim" onclick="toggleDim(true)">🌙 พักหน้าจอแบบมืด</button>
+    </div>
+    <div class="status-box" id="senderStatus">สถานะ: กรอกเบอร์โทรแล้วกดเริ่มส่งพิกัด</div>
   </div>
 
-  <div id="panelMonitor" class="hidden">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-      <span style="font-weight:bold; font-size:14px;">📡 ติดตามพร้อมกัน 4 จอ (กด ⛶ เพื่อขยายเต็มจอ)</span>
-      <button class="action btn-blue" onclick="startAllSlots()">▶ เริ่มติดตามทุกช่อง</button>
+  <!-- โหมด 2: ผู้ดูแล (Monitor) -->
+  <div class="card hidden" id="panelMonitor">
+    <h3 style="margin-top:0;">ค้นหาและติดตามเส้นทางจากเบอร์โทรศัพท์</h3>
+    <div class="form-group">
+      <input type="tel" id="searchPhone" placeholder="กรอกเบอร์โทรศัพท์ที่ต้องการติดตาม" maxlength="10">
+      <button class="action btn-blue" onclick="startMonitoring()">🔍 ติดตาม Real-time</button>
+      <button class="action btn-red hidden" id="btnStopMon" onclick="stopMonitoring()">⏹ หยุดรีเฟรช</button>
     </div>
-    <div class="grid-4" id="grid4Container"></div>
+    <div class="status-box" id="monitorStatus">สถานะ: กรอกเบอร์โทรศัพท์เพื่อดูตำแหน่งล่าสุดและเส้นทาง</div>
   </div>
+
+  <div id="map"></div>
 </div>
 
 <script>
-  // ⚠️ บรรทัดที่ 74: วาง URL ของ Google Apps Script (/exec) ตรงนี้
+  // ⚠️ บรรทัดที่ 72: นำ URL ของ Google Apps Script (/exec) มาวางตรงนี้
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxhu9DHnLwNbWN_hyRaPWV1MXNfKMrUNub4BvSgv8ZaDEC1ucMuxh0ohigoIyLtIml9Qg/exec";
 
-  const colors = new Array('#2563eb', '#dc2626', '#16a34a', '#9333ea');
-  let sMap = null, sMarker = null, sendTimer = null, wakeLock = null, expSlot = -1;
-  const slots = new Array();
+  let map = null, marker = null, startMarker = null, polyline = null;
+  let sendTimer = null, monitorTimer = null, wakeLock = null;
 
-  const grid = document.getElementById('grid4Container');
-  let savedSlots = new Array('', '', '', '');
-  try {
-    const raw = localStorage.getItem('gps_4slots');
-    if (raw) {
-      const p = JSON.parse(raw);
-      if (p && p.length === 4) savedSlots = p;
-    }
-  } catch (e) {}
+  (function loadLeaflet() {
+    const cdnBase = new Array("https://cdnjs", "cloudflare", "com/ajax/libs/leaflet/1.9.4").join(".");
+    const css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = cdnBase + '/leaflet.min.css';
+    document.head.appendChild(css);
 
-  for (let i = 0; i < 4; i++) {
-    const c = colors.at(i);
-    const div = document.createElement('div');
-    div.className = 'mon-box';
-    div.id = 'box_' + i;
-    div.innerHTML = '<div class="mon-header">' +
-      '<span class="mon-badge" style="background:' + c + '">จอ ' + (i + 1) + '</span>' +
-      '<input type="tel" id="inp_' + i + '" value="' + (savedSlots.at(i) || '') + '" placeholder="เบอร์ที่ ' + (i + 1) + '" maxlength="10">' +
-      '<button class="action btn-blue" id="btn_' + i + '" onclick="toggleSlot(' + i + ')">ค้นหา</button>' +
-      '<button class="action btn-gray" id="exp_' + i + '" onclick="toggleExp(' + i + ')">⛶</button>' +
-      '</div>' +
-      '<div class="mon-map" id="map_' + i + '"></div>' +
-      '<div class="mon-status" id="st_' + i + '" style="border-left-color:' + c + '">รอระบุเบอร์โทร</div>';
-    grid.appendChild(div);
-    slots.push({ map: null, poly: null, mk: null, stMk: null, timer: null, active: false });
+    const script = document.createElement('script');
+    script.src = cdnBase + '/leaflet.min.js';
+    script.onload = initMap;
+    document.head.appendChild(script);
+  })();
+
+  function initMap() {
+    map = L.map('map').setView(new Array(13.8037, 100.5385), 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(map);
+    polyline = L.polyline(new Array(), { color: '#2563eb', weight: 5 }).addTo(map);
   }
-
-  document.getElementById('sendPhone').value = localStorage.getItem('gps_s_phone') || '';
-  document.getElementById('sendName').value = localStorage.getItem('gps_s_name') || '';
-
-  const cdn = new Array('https://cdnjs', 'cloudflare', 'com/ajax/libs/leaflet/1.9.4').join('.');
-  const css = document.createElement('link');
-  css.rel = 'stylesheet'; css.href = cdn + '/leaflet.min.css';
-  document.head.appendChild(css);
-
-  const js = document.createElement('script');
-  js.src = cdn + '/leaflet.min.js';
-  js.onload = function() {
-    sMap = L.map('senderMap').setView(new Array(13.8037, 100.5385), 13);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(sMap);
-    for (let i = 0; i < 4; i++) {
-      const m = L.map('map_' + i).setView(new Array(13.8037, 100.5385), 12);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(m);
-      slots.at(i).map = m;
-      slots.at(i).poly = L.polyline(new Array(), { color: colors.at(i), weight: 5 }).addTo(m);
-    }
-  };
-  document.head.appendChild(js);
 
   function switchMode(mode) {
     document.getElementById('tabSender').classList.toggle('active', mode === 'sender');
     document.getElementById('tabMonitor').classList.toggle('active', mode === 'monitor');
     document.getElementById('panelSender').classList.toggle('hidden', mode !== 'sender');
     document.getElementById('panelMonitor').classList.toggle('hidden', mode !== 'monitor');
-    setTimeout(function() {
-      if (mode === 'sender' && sMap) sMap.invalidateSize();
-      if (mode === 'monitor') slots.forEach(function(s) { if (s.map) s.map.invalidateSize(); });
-    }, 200);
+    if (map) setTimeout(function() { map.invalidateSize(); }, 200);
   }
 
   function toggleDim(show) {
     document.getElementById('dimScreen').classList.toggle('hidden', !show);
   }
 
-  async function startSending() {
+  async function requestWakeLock() {
+    try {
+      if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen');
+    } catch (e) {}
+  }
+
+  document.addEventListener('visibilitychange', function() {
+    if (document.visibilityState === 'visible' && sendTimer !== null) requestWakeLock();
+  });
+
+  function startSending() {
     const phone = document.getElementById('sendPhone').value.trim();
     const name = document.getElementById('sendName').value.trim();
     if (phone.length < 9) return alert('กรุณากรอกเบอร์โทรศัพท์ให้ถูกต้องครับ');
-    if (!navigator.geolocation) return alert('เบราว์เซอร์ไม่รองรับ GPS');
+    if (!navigator.geolocation) return alert('อุปกรณ์ไม่รองรับ GPS');
 
-    localStorage.setItem('gps_s_phone', phone);
-    localStorage.setItem('gps_s_name', name);
-    try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+    requestWakeLock();
 
     document.getElementById('btnStartSend').classList.add('hidden');
     document.getElementById('btnStopSend').classList.remove('hidden');
     document.getElementById('btnDim').classList.remove('hidden');
     document.getElementById('sendPhone').disabled = true;
 
-    const sendLoc = function() {
+    const sendLocation = function() {
       document.getElementById('senderStatus').innerText = 'กำลังค้นหาสัญญาณ GPS จากอุปกรณ์...';
-      navigator.geolocation.getCurrentPosition(function(pos) {
-        const lat = pos.coords.latitude, lng = pos.coords.longitude;
-        const speed = pos.coords.speed ? (pos.coords.speed * 3.6).toFixed(1) : 0;
-        const url = SCRIPT_URL + '?action=save&phone=' + encodeURIComponent(phone) + '&name=' + encodeURIComponent(name) + '&lat=' + lat + '&lng=' + lng + '&speed=' + speed;
+      navigator.geolocation.getCurrentPosition(
+        function(pos) {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          const speed = pos.coords.speed ? (pos.coords.speed * 3.6).toFixed(1) : 0;
 
-        fetch(url, { mode: 'no-cors' }).then(function() {
-          const t = new Date().toLocaleTimeString('th-TH');
-          const msg = '✅ ส่งพิกัดสำเร็จเมื่อ <b>' + t + '</b> (' + lat.toFixed(5) + ', ' + lng.toFixed(5) + ')';
-          document.getElementById('senderStatus').innerHTML = msg;
-          document.getElementById('dimStatus').innerHTML = msg;
-        }).catch(function(err) {
-          document.getElementById('senderStatus').innerText = '❌ ส่งไม่สำเร็จ: ' + err.message;
-        });
+          const queryUrl = SCRIPT_URL + '?action=save&phone=' + encodeURIComponent(phone) + '&name=' + encodeURIComponent(name) + '&lat=' + lat + '&lng=' + lng + '&speed=' + speed;
 
-        if (sMap) {
+          fetch(queryUrl, { mode: 'no-cors' })
+            .then(function() {
+              const now = new Date().toLocaleTimeString('th-TH');
+              const msg = '✅ ส่งพิกัดขึ้น Google Sheets แล้วเมื่อ <b>' + now + '</b><br>พิกัด: ' + lat.toFixed(5) + ', ' + lng.toFixed(5);
+              document.getElementById('senderStatus').innerHTML = msg;
+              document.getElementById('dimStatus').innerHTML = msg;
+            })
+            .catch(function(err) {
+              document.getElementById('senderStatus').innerText = '❌ ส่งข้อมูลไม่สำเร็จ: ' + err.message;
+            });
+
+          try { updateMapSingle(lat, lng, 'ตำแหน่งของคุณ (' + phone + ')'); } catch (e) {}
+        },
+        function(err) {
+          document.getElementById('senderStatus').innerText = '❌ ดึง GPS ไม่ได้: ' + err.message;
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+      );
+    };
+
+    sendLocation();
+    sendTimer = setInterval(sendLocation, 15000);
+  }
+
+  function stopSending() {
+    clearInterval(sendTimer);
+    sendTimer = null;
+    if (wakeLock !== null) { wakeLock.release(); wakeLock = null; }
+    toggleDim(false);
+    document.getElementById('btnStartSend').classList.remove('hidden');
+    document.getElementById('btnStopSend').classList.add('hidden');
+    document.getElementById('btnDim').classList.add('hidden');
+    document.getElementById('sendPhone').disabled = false;
+    document.getElementById('senderStatus').innerText = 'หยุดการส่งพิกัดแล้ว';
+  }
+
+  function startMonitoring() {
+    const phone = document.getElementById('searchPhone').value.trim();
+    if (phone.length < 9) return alert('กรุณากรอกเบอร์โทรศัพท์ที่ต้องการค้นหาครับ');
+
+    document.getElementById('btnStopMon').classList.remove('hidden');
+    fetchRoute(phone);
+    clearInterval(monitorTimer);
+    monitorTimer = setInterval(function() { fetchRoute(phone); }, 10000);
+  }
+
+  function stopMonitoring() {
+    clearInterval(monitorTimer);
+    document.getElementById('btnStopMon').classList.add('hidden');
+    document.getElementById('monitorStatus').innerText = 'หยุดการรีเฟรชอัตโนมัติแล้ว';
+  }
+
+  function fetchRoute(phone) {
+    document.getElementById('monitorStatus').innerText = 'กำลังดึงข้อมูลเส้นทางของเบอร์ ' + phone + '...';
+    fetch(SCRIPT_URL + '?action=get&phone=' + encodeURIComponent(phone), { redirect: 'follow' })
+      .then(function(res) { return res.json(); })
+      .then(function(result) {
+        const points = result.data;
+        if (!points || points.length === 0) {
+          document.getElementById('monitorStatus').innerText = '⚠️ ยังไม่พบข้อมูลของเบอร์ ' + phone + ' ในชีต Tracking';
+          return;
+        }
+
+        const latLngs = points.map(function(p) { return new Array(p.lat, p.lng); });
+        if (polyline) polyline.setLatLngs(latLngs);
+
